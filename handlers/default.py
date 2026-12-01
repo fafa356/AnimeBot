@@ -1,6 +1,6 @@
 from aiogram import Router, Bot
 from aiogram.filters import CommandStart, Command
-from aiogram.types import Message
+from aiogram.types import Message, animation, FSInputFile
 import os
 
 from db import repository as repo
@@ -26,6 +26,11 @@ async def cmd_botnfo(message: Message):
 
 @router.message(CommandStart())
 async def cmd_start(message: Message) -> None:
+    gif_path = "Media/cute_anime.gif"
     await repo.insert_user(message.from_user.id, message.from_user.username)
-    await message.answer(f"Привіт {message.from_user.first_name}! Напиши /botinfo")
 
+    animation = FSInputFile(gif_path)
+    await message.answer_animation(
+        animation=animation,
+        caption=f"Привіт {message.from_user.first_name}! Напиши /botinfo"
+    )

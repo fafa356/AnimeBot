@@ -36,6 +36,7 @@ async def init_db() -> None:
         CREATE TABLE IF NOT EXISTS titles (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
+            title_norm TEXT NOT NULL,
             kind TEXT NOT NULL CHECK (kind IN ('movie', 'tv'))
         )
     """)
