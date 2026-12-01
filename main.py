@@ -1,0 +1,33 @@
+import asyncio
+import os
+
+from aiogram import Bot, Dispatcher
+
+from db.init_db import close_db, init_db
+from handlers.default import router as default_router
+from handlers.add_content import router as add_router
+
+
+async def main() -> None:
+    token = os.getenv("BOT_TOKEN")
+    if not token:
+        raise RuntimeError("BOT_TOKEN не заданий у змінних оточення")
+
+    await init_db()  # до polling: таблиці мають існувати до першого апдейта
+
+    bot = Bot(token)
+    dp = Dispatcher()
+    dp.include_router(add_router)
+    dp.include_router(default_router)
+
+    try:
+        await dp.start_polling(bot)  # сесію закриває сам (close_bot_session=True)
+    finally:
+        await close_db()  # закриває спільне з'єднання, відкрите в get_db()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass
