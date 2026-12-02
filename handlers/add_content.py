@@ -94,7 +94,7 @@ async def go_next_step(message: Message, state: FSMContext, bot: Bot) -> None:
             ]
         ]
     )
-    bot_msg = await message.answer("Оберіть тип аніме", reply_markup=keyboard)
+    bot_msg = await message.answer("Оберіть тип", reply_markup=keyboard)
     await state.update_data(bot_msg=bot_msg.message_id)
 
 # Збереження типу тайтла
@@ -451,9 +451,20 @@ async def save(callback: CallbackQuery, state: FSMContext, bot: Bot) -> None:
             except Exception:
                 pass
             animation = FSInputFile(gif_path)
-            await callback.message.answer_animation(
-                animation = animation,
-                caption="🟢 Дані записано успішно!"
+
+            safe_name = html.escape(name)
+            type_line = f"📺 Сезон: <b>{season_number}</b>" if kind == "tv" else "🎬 <b>Фільм</b>"
+            caption = (
+                "✅ <b>Успішно записано!</b>\n\n"
+                "<blockquote>"
+                f"<b>{safe_name}</b>\n"
+                f"{type_line}"
+                "</blockquote>"
             )
 
+            await callback.message.answer_animation(
+                animation = animation,
+                caption= caption,
+                parse_mode = "HTML"
+            )
 
