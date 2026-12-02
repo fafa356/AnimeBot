@@ -6,6 +6,7 @@ from aiogram import Bot, Dispatcher
 from db.init_db import close_db, init_db
 from handlers.default import router as default_router
 from handlers.add_content import router as add_router
+from handlers.get_content import router as get_status
 
 
 async def main() -> None:
@@ -18,6 +19,7 @@ async def main() -> None:
     bot = Bot(token)
     dp = Dispatcher()
     dp.include_router(add_router)
+    dp.include_router(get_status)
     dp.include_router(default_router)
 
     try:

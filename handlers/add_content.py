@@ -1,10 +1,8 @@
 import asyncio
-from dbm import sqlite3
 from sqlite3 import Error as SQLiteError, IntegrityError
 from aiogram import Router, F, Bot
 from aiogram.filters import Command, StateFilter
-from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, animation, FSInputFile, \
-    message_auto_delete_timer_changed
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, FSInputFile
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 import html
