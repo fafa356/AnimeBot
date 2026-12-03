@@ -7,6 +7,9 @@ from db.init_db import close_db, init_db
 from handlers.default import router as default_router
 from handlers.add_content import router as add_router
 from handlers.get_content import router as get_status
+from handlers.edit import router as edit
+from handlers.stats import router as stats
+
 
 
 async def main() -> None:
@@ -18,9 +21,14 @@ async def main() -> None:
 
     bot = Bot(token)
     dp = Dispatcher()
+
+    dp.include_router(default_router)
     dp.include_router(add_router)
     dp.include_router(get_status)
-    dp.include_router(default_router)
+    dp.include_router(edit)
+    dp.include_router(stats)
+
+
 
     try:
         await dp.start_polling(bot)  # сесію закриває сам (close_bot_session=True)

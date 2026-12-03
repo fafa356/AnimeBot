@@ -8,6 +8,7 @@ from aiogram.fsm.state import State, StatesGroup
 import html
 
 from db.repository import add_anime_entry
+from keyboards.reply import BTN_ADD
 
 
 class AddAnimeStates(StatesGroup):
@@ -19,18 +20,9 @@ class AddAnimeStates(StatesGroup):
 
 router = Router(name="add_content")
 
-@router.message(StateFilter("*"), Command("cancel"))
-async def cmd_cancel(message: Message, state: FSMContext):
-    current_state = await state.get_state()
-    if current_state is None:
-        await message.answer("⚠️ Немає активної дії для скасування.")
-        return
-
-    await state.clear()
-    await message.answer("🟢 Дію скасовано.")
-
 # Початкове повідомлення про ввід аніме
 @router.message(Command("add_anime"))
+@router.message(StateFilter("*"), F.text == BTN_ADD)
 async def add_anime(message: Message, state: FSMContext) -> None:
     # Переводимо користувача в стан очікування назви
     await state.set_state(AddAnimeStates.waiting_name)

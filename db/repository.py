@@ -15,16 +15,43 @@ async def insert_user(user_id: int, user_name: str | None) -> None:
     await db.commit()
 
 # Пошук тайтла
-async def find_titles(query: str) -> list[aiosqlite.Row]:
+async def find_user_entries_by_title(
+    user_id: int,
+    query: str,
+    *,
+    page: int = 0,
+    limit: int = 10,
+) -> list[aiosqlite.Row]:
   cleaned = query.strip()
   if not cleaned:
     return []
 
   needle = f"%{cleaned.casefold()}%"
+  safe_page = max(0, page)
+  safe_limit = max(1, min(limit, 30))
+  offset = safe_page * safe_limit
+
   db = await get_db()
   cur = await db.execute(
-      "SELECT id, title FROM titles WHERE title_norm LIKE ?",
-      (needle,),
+      """
+        SELECT
+            w.id AS watch_id,
+            t.id AS title_id,
+            t.title,
+            t.kind,
+            s.id AS season_id,
+            s.number AS season_number,
+            w.status,
+            w.score
+        FROM watch_list AS w
+        JOIN seasons AS s ON s.id = w.season_id
+        JOIN titles AS t ON t.id = s.title_id
+        WHERE w.user_id = ?
+          AND t.title_norm LIKE ?
+        ORDER BY t.title ASC, s.number ASC
+        LIMIT ? OFFSET ?
+        """,
+      (user_id, needle, safe_limit, offset),
   )
   try:
     return await cur.fetchall()
@@ -162,7 +189,7 @@ async def get_watchlist_by_status(user_id: int, status: str, page: int = 0, limi
         await cur.close()
 
 
-
+# Підрахунок за статусом
 async def count_watch_list_by_status(user_id: id, status: str) -> int:
     db = await get_db()
     cur = await  db.execute(
@@ -178,3 +205,174 @@ async def count_watch_list_by_status(user_id: id, status: str) -> int:
         return int(row[0]) if row else 0
     finally:
         await cur.close()
+
+# Підрахунок за назвою
+async def count_user_entries_by_title(user_id: int, query: str) -> int:
+  cleaned = query.strip()
+  if not cleaned:
+    return 0
+
+  needle = f"%{cleaned.casefold()}%"
+  db = await get_db()
+  cur = await db.execute(
+      """
+        SELECT COUNT(*)
+        FROM watch_list AS w
+        JOIN seasons AS s ON s.id = w.season_id
+        JOIN titles AS t ON t.id = s.title_id
+        WHERE w.user_id = ?
+          AND t.title_norm LIKE ?
+        """,
+      (user_id, needle),
+  )
+  try:
+    row = await cur.fetchone()
+    return int(row[0]) if row else 0
+  finally:
+    await cur.close()
+
+async def update_watchlist_status(
+    user_id: int, watch_id: int, new_status: str
+) -> bool:
+    db = await get_db()
+    cur = await db.execute(
+        """
+        UPDATE watch_list
+        SET status = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND user_id = ?
+        """,
+        (new_status, watch_id, user_id),
+    )
+    try:
+        await db.commit()
+        return cur.rowcount > 0
+    finally:
+        await cur.close()
+
+
+async def update_watchlist_score(
+    user_id: int, watch_id: int, new_score: int
+) -> bool:
+    db = await get_db()
+    cur = await db.execute(
+        """
+        UPDATE watch_list
+        SET score = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND user_id = ?
+        """,
+        (new_score, watch_id, user_id),
+    )
+    try:
+        await db.commit()
+        return cur.rowcount > 0
+    finally:
+        await cur.close()
+
+async def delete_watchlist_entry(user_id: int, watch_id: int) -> bool:
+  db = await get_db()
+  cur = await db.execute(
+      """
+        DELETE FROM watch_list
+        WHERE id = ? AND user_id = ?
+        """,
+      (watch_id, user_id),
+  )
+  try:
+    await db.commit()
+    return cur.rowcount > 0
+  finally:
+    await cur.close()
+
+async def get_user_stats(user_id: int) -> dict:
+  db = await get_db()
+
+  # Загальна кількість записів, кількість оцінених, середня оцінка та оцінки 10/10
+  cur = await db.execute(
+      """
+        SELECT
+            COUNT(*) AS total_entries,
+            COUNT(score) AS rated_count,
+            AVG(score) AS avg_score,
+            SUM(CASE WHEN score = 10 THEN 1 ELSE 0 END) AS max_score_count
+        FROM watch_list
+        WHERE user_id = ?
+        """,
+      (user_id,),
+  )
+  try:
+    summary_row = await cur.fetchone()
+  finally:
+    await cur.close()
+
+  # Кількість унікальних тайтлів у списку користувача
+  cur = await db.execute(
+      """
+        SELECT COUNT(DISTINCT t.id) AS unique_titles
+        FROM watch_list AS w
+        JOIN seasons AS s ON s.id = w.season_id
+        JOIN titles AS t ON t.id = s.title_id
+        WHERE w.user_id = ?
+        """,
+      (user_id,),
+  )
+  try:
+    unique_row = await cur.fetchone()
+  finally:
+    await cur.close()
+
+  # Кількість за статусами
+  cur = await db.execute(
+      """
+        SELECT status, COUNT(*) AS cnt
+        FROM watch_list
+        WHERE user_id = ?
+        GROUP BY status
+        """,
+      (user_id,),
+  )
+  try:
+    status_rows = await cur.fetchall()
+  finally:
+    await cur.close()
+
+  # Кількість за типом тайтлу (сезони/серіали vs фільми)
+  cur = await db.execute(
+      """
+        SELECT t.kind, COUNT(*) AS cnt
+        FROM watch_list AS w
+        JOIN seasons AS s ON s.id = w.season_id
+        JOIN titles AS t ON t.id = s.title_id
+        WHERE w.user_id = ?
+        GROUP BY t.kind
+        """,
+      (user_id,),
+  )
+  try:
+    kind_rows = await cur.fetchall()
+  finally:
+    await cur.close()
+
+  statuses = {row["status"]: int(row["cnt"]) for row in status_rows}
+  kinds = {row["kind"]: int(row["cnt"]) for row in kind_rows}
+
+  avg_raw = summary_row["avg_score"] if summary_row else None
+  avg_score = round(float(avg_raw), 2) if avg_raw is not None else None
+
+  return {
+      "total": int(summary_row["total_entries"]) if summary_row else 0,
+      "unique_titles": (
+          int(unique_row["unique_titles"]) if unique_row else 0
+      ),
+      "rated": int(summary_row["rated_count"]) if summary_row else 0,
+      "avg_score": avg_score,
+      "max_score_count": (
+          int(summary_row["max_score_count"]) if summary_row else 0
+      ),
+      "watching": statuses.get("watching", 0),
+      "planned": statuses.get("planned", 0),
+      "completed": statuses.get("completed", 0),
+      "dropped": statuses.get("dropped", 0),
+      "tv": kinds.get("tv", 0),
+      "movies": kinds.get("movie", 0),
+  }
+

@@ -4,7 +4,7 @@ import math
 import aiosqlite
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.filters import Command
+from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -15,7 +15,7 @@ from aiogram.types import (
 )
 
 from db.repository import count_watch_list_by_status, get_watchlist_by_status
-
+from keyboards.reply import BTN_LISTS
 
 class GetAnimeState(StatesGroup):
     waiting_status = State()
@@ -35,6 +35,7 @@ STATUS_NAMES = {
 
 # Початкове повідомлення про вибір статусу
 @router.message(Command("get_status"))
+@router.message(StateFilter("*"), F.text == BTN_LISTS)
 async def get_anime(message: Message, state: FSMContext) -> None:
     keyboard = InlineKeyboardMarkup(
         inline_keyboard=[
