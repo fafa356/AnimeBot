@@ -9,8 +9,9 @@ from handlers.add_content import router as add_router
 from handlers.get_content import router as get_status
 from handlers.edit import router as edit
 from handlers.stats import router as stats
+from dotenv import load_dotenv
 
-
+load_dotenv()
 
 async def main() -> None:
     token = os.getenv("BOT_TOKEN")

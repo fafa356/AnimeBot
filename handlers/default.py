@@ -2,7 +2,6 @@ from aiogram import Router, Bot, F
 from aiogram.filters import CommandStart, Command, StateFilter
 from aiogram.types import Message, FSInputFile
 from aiogram.fsm.context import FSMContext
-import os
 
 from db import repository as repo
 
@@ -15,9 +14,6 @@ from keyboards.reply import (
 )
 
 router = Router(name="default")
-
-bot = Bot(os.getenv("BOT_TOKEN"))
-
 
 
 @router.message(CommandStart())
